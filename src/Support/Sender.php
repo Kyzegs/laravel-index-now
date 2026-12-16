@@ -54,7 +54,7 @@ class Sender
         $key = (string) $this->settings->key();
 
         try {
-            $response = $this->request()->post($endpoint, [
+            $response = $this->client()->asJson()->acceptJson()->post($endpoint, [
                 'host' => $host,
                 'key' => $key,
                 'keyLocation' => $this->settings->keyLocation($host, $scheme),
@@ -94,11 +94,10 @@ class Sender
         }
     }
 
-    protected function request(): PendingRequest
+    /** The configured HTTP client, shared by submissions and the verify command. */
+    public function client(): PendingRequest
     {
-        $request = $this->http->asJson()
-            ->acceptJson()
-            ->timeout($this->settings->int('index-now.http.timeout', 10))
+        $request = $this->http->timeout($this->settings->int('index-now.http.timeout', 10))
             ->connectTimeout($this->settings->int('index-now.http.connect_timeout', 5));
 
         $times = $this->settings->int('index-now.http.retry.times', 0);

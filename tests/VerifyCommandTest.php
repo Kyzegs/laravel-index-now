@@ -3,9 +3,13 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
+use Kyzegs\IndexNow\IndexNow;
 use Kyzegs\IndexNow\Tests\TestCase;
+
+afterEach(fn() => IndexNow::configureHttpUsing(null));
 
 it('passes when the key file is served', function () {
     Http::fake(['example.com/' . TestCase::KEY . '.txt' => Http::response(TestCase::KEY . "\n")]);
@@ -30,6 +34,35 @@ it('reports a missing key file', function () {
     $this->artisan('index-now:verify')
         ->expectsOutputToContain('HTTP 404')
         ->assertFailed();
+});
+
+it('reports a server error after retries', function () {
+    config(['index-now.http.retry' => ['times' => 2, 'sleep' => 0]]);
+    Http::fake(['*' => Http::response('', 503)]);
+
+    $this->artisan('index-now:verify')
+        ->expectsOutputToContain('HTTP 503')
+        ->assertFailed();
+
+    Http::assertSentCount(2);
+});
+
+it('sends the configured user agent', function () {
+    config(['index-now.http.user_agent' => 'MyBot/1.0']);
+    Http::fake(['*' => Http::response(TestCase::KEY)]);
+
+    $this->artisan('index-now:verify')->assertSuccessful();
+
+    Http::assertSent(fn($request): bool => $request->hasHeader('User-Agent', 'MyBot/1.0'));
+});
+
+it('applies the configureHttpUsing callback', function () {
+    IndexNow::configureHttpUsing(fn(PendingRequest $request): PendingRequest => $request->withHeaders(['X-Test' => 'yes']));
+    Http::fake(['*' => Http::response(TestCase::KEY)]);
+
+    $this->artisan('index-now:verify')->assertSuccessful();
+
+    Http::assertSent(fn($request): bool => $request->hasHeader('X-Test', 'yes'));
 });
 
 it('reports a key file with the wrong content', function () {

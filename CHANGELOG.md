@@ -17,9 +17,12 @@ First release as `kyzegs/laravel-index-now`, a rewrite of `laravel-freelancer-nl
 - HTTP timeouts, in-request retries, user agent and an `IndexNow::configureHttpUsing()` hook.
 - Key route serving `{key_location}{key}.txt`, `index-now:publish-key`, `index-now:key --write-env/--file/--force`.
 - `index-now:submit` for URLs, files and sitemaps (indexes and gzip included), with `--sync` and `--dry-run`.
+- `index-now:submit --sitemap` reads local sitemap files as well as URLs.
+- `index-now:submit --since` keeps only sitemap entries modified since a given time.
+- `index-now:verify` checks that every host serves the key file.
 - `InteractsWithIndexNow` Eloquent trait.
 - `IndexNow::fake()` with assertions.
-- `about` command section.
+- `about` command section, with the key file URL and hosts.
 
 ### Fixed
 

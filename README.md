@@ -50,7 +50,26 @@ php artisan index-now:publish-key   # writes public/{key_location}{key}.txt from
 ```
 
 and set `INDEXNOW_KEY_ROUTE=false`. Rotating the key is
-`php artisan index-now:key --write-env --force` followed by a deploy.
+`php artisan index-now:key --write-env --force` followed by a deploy. With
+cached routes, run `php artisan route:cache` again after rotating: the cached
+key route keeps the old path. A normal deploy already does.
+
+Check that every host serves the file, preferably right after a deploy:
+
+```bash
+php artisan index-now:verify
+```
+
+```
+https://example.com/{key}.txt ......... OK
+https://www.example.com/{key}.txt ..... HTTP 404
+```
+
+It fetches `{scheme}://{host}/{key_location}{key}.txt` for every configured
+host (scheme from `app.url`, `https` otherwise), with the HTTP timeouts from
+the config. Each line ends in `OK`, `UNREACHABLE`, `HTTP {status}` or
+`CONTENT DOES NOT MATCH THE KEY`. The exit code is 0 only when every host
+passes; a missing or invalid key, or no host, is an error.
 
 ## Usage
 
@@ -129,20 +148,53 @@ class Post extends Model
 | updated | the new URLs if the model qualifies now, **and** the old URLs if it qualified before. A changed slug sends both; an unpublished page is sent so the engines see the 404 or noindex. |
 | deleted | the URLs, if the model qualified |
 
+Mass updates and deletes through the query builder
+(`Post::where(...)->update(...)`) fire no model events, so nothing is
+submitted. Submit those URLs yourself.
+
+For soft-deleting models, the deleted hook judges `shouldSubmitToIndexNow()`
+on the state before the delete, so `! $this->trashed()` in it is fine.
+Restoring goes through `updated`.
+
 ## Artisan
 
 ```bash
 php artisan index-now:submit https://example.com/a /b       # queue these
 php artisan index-now:submit --sitemap=https://example.com/sitemap.xml
+php artisan index-now:submit --sitemap=public/sitemap.xml   # local file, relative to the app root
+php artisan index-now:submit --sitemap=… --since="24 hours ago"
 php artisan index-now:submit --file=urls.txt --sync         # one URL per line, # comments allowed
 php artisan index-now:submit --sitemap=… --dry-run          # list, do not send
 php artisan index-now:key [--write-env] [--file] [--force]
 php artisan index-now:publish-key
+php artisan index-now:verify                                # does every host serve the key file?
 php artisan about --only=indexnow
 ```
 
-`--sitemap` follows sitemap indexes, reads gzipped sitemaps and can be given
-more than once.
+`--sitemap` takes a URL or a path to a local file (absolute, or relative to
+the app root), follows sitemap indexes, reads gzipped sitemaps and can be given
+more than once. A local index may list files and URLs; an index fetched from a
+URL may only list http(s) URLs. An unreachable sitemap is reported as an error
+without a stack trace.
+
+`--since` keeps only the sitemap `<url>` entries whose `<lastmod>` is at or after
+the given time. It takes anything `Carbon::parse` reads (`24 hours ago`,
+`yesterday`, `2026-05-01`). Time zone offsets in `<lastmod>` are respected; a
+date without time counts as midnight in the app time zone. Entries without a
+readable `<lastmod>` are dropped. Index entries are always followed, URL
+arguments and `--file` are not filtered, and `--since` without `--sitemap` is an
+error.
+
+To submit what changed since the last run, from `routes/console.php`:
+
+```php
+Schedule::command('index-now:submit --sitemap=public/sitemap.xml --since="25 hours ago"')->daily();
+```
+
+The extra hour covers drift between runs.
+
+`about` shows whether IndexNow is enabled, the key (set, NOT SET or INVALID),
+the key file URL, the hosts and the endpoints.
 
 ## Configuration
 
@@ -154,8 +206,8 @@ Every option has an environment variable.
 | `key` | `INDEXNOW_KEY` | – | 8–128 of `a-z A-Z 0-9 -`. Blank = skipped. |
 | `key_location` | `INDEXNOW_KEY_LOCATION` | `''` | `indexnow/` → `/indexnow/{key}.txt`; `indexnow-` → `/indexnow-{key}.txt`. |
 | `key_route` | `INDEXNOW_KEY_ROUTE` | `true` | Serve the key file through a route (`index-now.key`). |
-| `host` | `INDEXNOW_HOST` | host of `app.url` | |
-| `hosts` | `INDEXNOW_HOSTS` | – | More hosts you serve, comma-separated. One request per host. |
+| `host` | `INDEXNOW_HOST` | host of `app.url` | A full URL works too: `https://example.com` becomes `example.com`. |
+| `hosts` | `INDEXNOW_HOSTS` | – | More hosts you serve, comma-separated, URLs allowed. One request per host. |
 | `foreign_urls` | `INDEXNOW_FOREIGN_URLS` | `skip` | `skip` or `throw` for URLs on other hosts. |
 | `endpoints` | `INDEXNOW_ENDPOINTS` | `https://api.indexnow.org/indexnow` | Comma-separated; each batch goes to each. |
 | `batch_size` | `INDEXNOW_BATCH_SIZE` | `10000` | URLs per request, capped at the protocol's 10,000. |

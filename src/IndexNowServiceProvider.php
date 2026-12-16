@@ -11,6 +11,7 @@ use Illuminate\Support\ServiceProvider;
 use Kyzegs\IndexNow\Commands\GenerateKeyCommand;
 use Kyzegs\IndexNow\Commands\PublishKeyCommand;
 use Kyzegs\IndexNow\Commands\SubmitCommand;
+use Kyzegs\IndexNow\Commands\VerifyCommand;
 use Kyzegs\IndexNow\Http\KeyController;
 use Kyzegs\IndexNow\Support\Settings;
 
@@ -28,7 +29,7 @@ class IndexNowServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->publishes([__DIR__ . '/../config/index-now.php' => config_path('index-now.php')], 'index-now-config');
 
-            $this->commands([GenerateKeyCommand::class, PublishKeyCommand::class, SubmitCommand::class]);
+            $this->commands([GenerateKeyCommand::class, PublishKeyCommand::class, SubmitCommand::class, VerifyCommand::class]);
 
             // Reads raw settings so a half-configured app can still run `about`.
             AboutCommand::add('IndexNow', function (): array {

@@ -12,8 +12,10 @@ use Kyzegs\IndexNow\Commands\GenerateKeyCommand;
 use Kyzegs\IndexNow\Commands\PublishKeyCommand;
 use Kyzegs\IndexNow\Commands\SubmitCommand;
 use Kyzegs\IndexNow\Commands\VerifyCommand;
+use Kyzegs\IndexNow\Exceptions\InvalidConfiguration;
 use Kyzegs\IndexNow\Http\KeyController;
 use Kyzegs\IndexNow\Support\Settings;
+use Kyzegs\IndexNow\Support\UrlList;
 
 class IndexNowServiceProvider extends ServiceProvider
 {
@@ -34,11 +36,26 @@ class IndexNowServiceProvider extends ServiceProvider
             // Reads raw settings so a half-configured app can still run `about`.
             AboutCommand::add('IndexNow', function (): array {
                 $settings = $this->app->make(Settings::class);
+                $key = $settings->key();
                 $endpoints = $settings->strings('index-now.endpoints');
+
+                try {
+                    $hosts = $settings->hosts();
+                    $keyFile = $settings->keyLocation($hosts[0], UrlList::scheme($settings->root()) ?: 'https');
+                } catch (InvalidConfiguration) {
+                    $hosts = [];
+                    $keyFile = null;
+                }
 
                 return [
                     'Enabled' => $settings->enabled() ? '<fg=green;options=bold>ENABLED</>' : 'OFF',
-                    'Key' => $settings->key() !== null ? 'set' : '<fg=yellow;options=bold>NOT SET</>',
+                    'Key' => match (true) {
+                        $key === null => '<fg=yellow;options=bold>NOT SET</>',
+                        !Settings::isValidKey($key) => '<fg=yellow;options=bold>INVALID</>',
+                        default => 'set',
+                    },
+                    'Key file' => $keyFile ?? '-',
+                    'Hosts' => $hosts !== [] ? implode(', ', $hosts) : '<fg=yellow;options=bold>NONE</>',
                     'Endpoints' => $endpoints !== [] ? implode(', ', $endpoints) : '<fg=yellow;options=bold>NONE</>',
                 ];
             });

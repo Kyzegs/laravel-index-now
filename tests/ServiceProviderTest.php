@@ -19,6 +19,23 @@ it('reports itself in about', function () {
     $this->artisan(AboutCommand::class, ['--only' => 'indexnow'])
         ->expectsOutputToContain('ENABLED')
         ->expectsOutputToContain('api.indexnow.org')
+        ->expectsOutputToContain('https://example.com/a1b2c3d4e5f60718.txt')
+        ->assertSuccessful();
+});
+
+it('lists every host in about', function () {
+    config(['index-now.hosts' => ['shop.example.com']]);
+
+    $this->artisan(AboutCommand::class, ['--only' => 'indexnow'])
+        ->expectsOutputToContain('example.com, shop.example.com')
+        ->assertSuccessful();
+});
+
+it('flags an invalid key in about', function () {
+    config(['index-now.key' => 'short']);
+
+    $this->artisan(AboutCommand::class, ['--only' => 'indexnow'])
+        ->expectsOutputToContain('INVALID')
         ->assertSuccessful();
 });
 
@@ -27,6 +44,7 @@ it('reports itself in about without endpoints or host', function () {
 
     $this->artisan(AboutCommand::class, ['--only' => 'indexnow'])
         ->expectsOutputToContain('NONE')
+        ->doesntExpectOutputToContain('.txt')
         ->assertSuccessful();
 });
 

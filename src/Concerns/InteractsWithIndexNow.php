@@ -43,8 +43,15 @@ trait InteractsWithIndexNow
 
         static::deleted(function (Model $model): void {
             /** @var Model&self $model */
-            if ($model->shouldSubmitToIndexNow()) {
-                $model->sendToIndexNow((array) $model->indexNowUrls());
+            $before = $model;
+
+            // A soft delete has already set (and synced) deleted_at; judge the page as it was.
+            if (method_exists($model, 'isForceDeleting') && method_exists($model, 'getDeletedAtColumn') && !$model->isForceDeleting()) {
+                $before = (clone $model)->setAttribute($model->getDeletedAtColumn(), null);
+            }
+
+            if ($before->shouldSubmitToIndexNow()) {
+                $model->sendToIndexNow((array) $before->indexNowUrls());
             }
         });
     }

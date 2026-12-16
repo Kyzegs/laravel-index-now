@@ -143,6 +143,26 @@ it('submits a deleted page', function (bool $force) {
     $this->fake->assertSubmittedCount(2);
 })->with(['soft' => false, 'force' => true]);
 
+class LivePage extends Page
+{
+    protected $table = 'pages';
+
+    public function shouldSubmitToIndexNow(): bool
+    {
+        return $this->published && !$this->trashed();
+    }
+}
+
+it('judges a soft delete by the page as it was before', function () {
+    $page = LivePage::create(['slug' => 'a']);
+
+    $page->delete();
+    $this->fake->assertSubmittedCount(2);
+
+    $page->forceDelete();
+    $this->fake->assertSubmittedCount(2);
+});
+
 it('submits a restored page', function () {
     $page = Page::create(['slug' => 'a']);
     $page->delete();

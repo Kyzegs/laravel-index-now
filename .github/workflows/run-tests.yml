@@ -96,7 +96,9 @@ jobs:
 
       - name: Install dependencies
         run: |
-          composer require pestphp/pest:${{ matrix.pestphp }} --dev --with-all-dependencies
+          # Every Laravel 11 release has a security advisory, so Composer would refuse to install any of them.
+          composer config audit.block-insecure false
+          composer require pestphp/pest:${{ matrix.pestphp }} --dev --with-all-dependencies --no-update
           composer require "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" --no-interaction --no-update --dev
           composer update --${{ matrix.stability }} --prefer-dist --no-interaction
 

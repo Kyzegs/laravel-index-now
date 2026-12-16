@@ -19,7 +19,7 @@ part, so keep your sitemap.
 - `index-now:submit` for URLs, files and whole sitemaps.
 - Events for every outcome and `IndexNow::fake()` for your tests.
 
-Requires PHP 8.2+ and Laravel 11.23+, 12 or 13.
+Requires PHP 8.2+ and Laravel 11.24+, 12 or 13.
 
 ## Installation
 

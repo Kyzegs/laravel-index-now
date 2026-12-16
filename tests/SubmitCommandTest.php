@@ -33,6 +33,24 @@ it('queues one job per batch', function () {
     Queue::assertPushed(SubmitUrls::class, 2);
 });
 
+it('resolves paths against index-now.host without app.url', function () {
+    config(['app.url' => '', 'index-now.host' => 'example.com']);
+    Queue::fake();
+
+    $this->artisan('index-now:submit', ['urls' => ['/a']])->assertSuccessful();
+
+    Queue::assertPushed(SubmitUrls::class, fn(SubmitUrls $job): bool => $job->urls === ['https://example.com/a']);
+});
+
+it('counts only the urls of queued batches', function () {
+    config(['index-now.batch_size' => 1]);
+    Queue::fake();
+
+    $this->artisan('index-now:submit', ['urls' => ['/a', 'https://other.com/b']])
+        ->expectsOutputToContain('Queued 1 URL(s) in 1 job(s).')
+        ->assertSuccessful();
+});
+
 it('sends right away with --sync', function () {
     Http::fake();
 

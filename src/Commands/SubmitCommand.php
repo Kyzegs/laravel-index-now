@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Kyzegs\IndexNow\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Filesystem\Filesystem;
 use InvalidArgumentException;
 use Kyzegs\IndexNow\Exceptions\IndexNowException;
 use Kyzegs\IndexNow\IndexNow;
+use Kyzegs\IndexNow\Support\Settings;
 use Kyzegs\IndexNow\Support\SitemapReader;
 use Kyzegs\IndexNow\Support\UrlList;
 
@@ -24,13 +24,11 @@ class SubmitCommand extends Command
 
     protected $description = 'Submit URLs to IndexNow';
 
-    public function handle(IndexNow $indexNow, SitemapReader $sitemaps, Filesystem $files, Config $config): int
+    public function handle(IndexNow $indexNow, SitemapReader $sitemaps, Filesystem $files, Settings $settings): int
     {
-        $root = $config->get('app.url');
-
         try {
-            $urls = UrlList::normalise($this->collect($sitemaps, $files), is_string($root) ? $root : '');
-        } catch (InvalidArgumentException $exception) {
+            $urls = UrlList::normalise($this->collect($sitemaps, $files), $settings->root());
+        } catch (InvalidArgumentException|IndexNowException $exception) {
             $this->components->error($exception->getMessage());
 
             return self::FAILURE;
@@ -51,7 +49,7 @@ class SubmitCommand extends Command
         }
 
         try {
-            $this->option('sync') ? $this->submit($indexNow, $urls) : $this->queue($indexNow, $urls, $config);
+            $this->option('sync') ? $this->submit($indexNow, $urls) : $this->queue($indexNow, $urls, $settings->batchSize());
         } catch (IndexNowException $exception) {
             $this->components->error($exception->getMessage());
 
@@ -124,17 +122,20 @@ class SubmitCommand extends Command
 
     /**
      * @param  list<string>  $urls
+     * @param  int<1, max>  $batchSize
      */
-    private function queue(IndexNow $indexNow, array $urls, Config $config): void
+    private function queue(IndexNow $indexNow, array $urls, int $batchSize): void
     {
         $jobs = 0;
+        $queued = 0;
 
-        $size = $config->get('index-now.batch_size', 10_000);
-
-        foreach (array_chunk($urls, max(1, is_numeric($size) ? (int) $size : 10_000)) as $chunk) {
-            $jobs += $indexNow->queue($chunk) !== null ? 1 : 0;
+        foreach (array_chunk($urls, $batchSize) as $chunk) {
+            if ($indexNow->queue($chunk) !== null) {
+                $jobs++;
+                $queued += count($chunk);
+            }
         }
 
-        $this->components->info(sprintf('Queued %d URL(s) in %d job(s).', $jobs > 0 ? count($urls) : 0, $jobs));
+        $this->components->info(sprintf('Queued %d URL(s) in %d job(s).', $queued, $jobs));
     }
 }

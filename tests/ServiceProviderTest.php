@@ -22,6 +22,14 @@ it('reports itself in about', function () {
         ->assertSuccessful();
 });
 
+it('reports itself in about without endpoints or host', function () {
+    config(['index-now.endpoints' => [], 'app.url' => '', 'index-now.host' => null]);
+
+    $this->artisan(AboutCommand::class, ['--only' => 'indexnow'])
+        ->expectsOutputToContain('NONE')
+        ->assertSuccessful();
+});
+
 it('publishes its config', function () {
     $this->artisan('vendor:publish', ['--tag' => 'index-now-config'])->assertSuccessful();
 

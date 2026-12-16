@@ -30,11 +30,17 @@ class IndexNowServiceProvider extends ServiceProvider
 
             $this->commands([GenerateKeyCommand::class, PublishKeyCommand::class, SubmitCommand::class]);
 
-            AboutCommand::add('IndexNow', fn(): array => [
-                'Enabled' => $this->app->make(IndexNow::class)->isEnabled() ? '<fg=green;options=bold>ENABLED</>' : 'OFF',
-                'Key' => $this->app->make(IndexNow::class)->key() !== null ? 'set' : '<fg=yellow;options=bold>NOT SET</>',
-                'Endpoints' => implode(', ', $this->app->make(IndexNow::class)->endpoints()),
-            ]);
+            // Reads raw settings so a half-configured app can still run `about`.
+            AboutCommand::add('IndexNow', function (): array {
+                $settings = $this->app->make(Settings::class);
+                $endpoints = $settings->strings('index-now.endpoints');
+
+                return [
+                    'Enabled' => $settings->enabled() ? '<fg=green;options=bold>ENABLED</>' : 'OFF',
+                    'Key' => $settings->key() !== null ? 'set' : '<fg=yellow;options=bold>NOT SET</>',
+                    'Endpoints' => $endpoints !== [] ? implode(', ', $endpoints) : '<fg=yellow;options=bold>NONE</>',
+                ];
+            });
         }
 
         $this->registerKeyRoute();

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Kyzegs\IndexNow\Support;
 
+use Carbon\Exceptions\InvalidFormatException;
+use DateTimeInterface;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as Http;
+use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use SimpleXMLElement;
 
@@ -20,13 +23,16 @@ class SitemapReader
     public function __construct(protected Http $http, protected Filesystem $files) {}
 
     /**
+     * With $since, only <url> entries whose <lastmod> is at or after it are
+     * kept; sitemap index entries are always followed.
+     *
      * @return list<string>
      */
-    public function urls(string $sitemap, int $maxDepth = 5): array
+    public function urls(string $sitemap, ?DateTimeInterface $since = null, int $maxDepth = 5): array
     {
         $urls = [];
         $visited = [];
-        $this->read($sitemap, $maxDepth, $urls, $visited);
+        $this->read($sitemap, $since, $maxDepth, $urls, $visited);
 
         return array_keys($urls);
     }
@@ -35,7 +41,7 @@ class SitemapReader
      * @param  array<string, true>  $urls
      * @param  array<string, true>  $visited
      */
-    protected function read(string $sitemap, int $depth, array &$urls, array &$visited): void
+    protected function read(string $sitemap, ?DateTimeInterface $since, int $depth, array &$urls, array &$visited): void
     {
         if ($depth < 0 || isset($visited[$sitemap])) {
             return;
@@ -46,7 +52,7 @@ class SitemapReader
 
         if ($xml->getName() === 'sitemapindex') {
             foreach ($xml->children() as $child) {
-                $this->read(trim((string) $child->loc), $depth - 1, $urls, $visited);
+                $this->read(trim((string) $child->loc), $since, $depth - 1, $urls, $visited);
             }
 
             return;
@@ -55,9 +61,18 @@ class SitemapReader
         foreach ($xml->children() as $child) {
             $loc = trim((string) $child->loc);
 
-            if ($loc !== '') {
+            if ($loc !== '' && ($since === null || $this->modifiedSince(trim((string) $child->lastmod), $since))) {
                 $urls[$loc] = true;
             }
+        }
+    }
+
+    protected function modifiedSince(string $lastmod, DateTimeInterface $since): bool
+    {
+        try {
+            return $lastmod !== '' && Carbon::parse($lastmod)->greaterThanOrEqualTo($since);
+        } catch (InvalidFormatException) {
+            return false;
         }
     }
 

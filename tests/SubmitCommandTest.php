@@ -200,3 +200,62 @@ it('fails on a missing sitemap file', function () {
         ->expectsOutputToContain('Sitemap file [public/nope.xml] does not exist.')
         ->assertFailed();
 });
+
+function datedSitemap(array $lastmods): string
+{
+    $entries = '';
+
+    foreach ($lastmods as $loc => $lastmod) {
+        $entries .= "<url><loc>{$loc}</loc>" . ($lastmod !== null ? "<lastmod>{$lastmod}</lastmod>" : '') . '</url>';
+    }
+
+    return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">{$entries}</urlset>";
+}
+
+it('keeps only sitemap urls modified since --since', function () {
+    Http::fake([
+        'example.com/sitemap.xml' => Http::response(sitemap('sitemapindex', ['https://example.com/pages.xml'])),
+        'example.com/pages.xml' => Http::response(datedSitemap([
+            'https://example.com/utc' => '2026-12-15T10:00:00Z',
+            'https://example.com/offset' => '2026-12-15T10:00:00+01:00',
+            'https://example.com/day' => '2026-12-16',
+            'https://example.com/old-day' => '2026-12-14',
+            'https://example.com/undated' => null,
+            'https://example.com/garbage' => 'whenever',
+        ])),
+    ]);
+    Queue::fake();
+
+    $this->artisan('index-now:submit', ['urls' => ['/argument'], '--sitemap' => ['https://example.com/sitemap.xml'], '--since' => '2026-12-15 09:30:00'])->assertSuccessful();
+
+    Queue::assertPushed(SubmitUrls::class, fn(SubmitUrls $job): bool => $job->urls === ['https://example.com/argument', 'https://example.com/utc', 'https://example.com/day']);
+});
+
+it('accepts a relative --since', function () {
+    $this->travelTo('2026-12-16 12:00:00');
+    Http::fake(['*' => Http::response(datedSitemap([
+        'https://example.com/new' => '2026-12-16T01:00:00+00:00',
+        'https://example.com/old' => '2026-12-15T11:00:00+00:00',
+    ]))]);
+    Queue::fake();
+
+    $this->artisan('index-now:submit', ['--sitemap' => ['https://example.com/sitemap.xml'], '--since' => '24 hours ago'])->assertSuccessful();
+
+    Queue::assertPushed(SubmitUrls::class, fn(SubmitUrls $job): bool => $job->urls === ['https://example.com/new']);
+});
+
+it('needs --sitemap for --since', function () {
+    $this->artisan('index-now:submit', ['urls' => ['/a'], '--since' => 'yesterday'])
+        ->expectsOutputToContain('--since needs --sitemap.')
+        ->assertFailed();
+});
+
+it('fails on an unparseable --since', function () {
+    Http::fake();
+
+    $this->artisan('index-now:submit', ['--sitemap' => ['https://example.com/sitemap.xml'], '--since' => 'not a date'])
+        ->expectsOutputToContain('--since [not a date] is not a date or time.')
+        ->assertFailed();
+
+    Http::assertNothingSent();
+});

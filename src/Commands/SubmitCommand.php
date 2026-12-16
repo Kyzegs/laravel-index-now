@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Kyzegs\IndexNow\Commands;
 
+use Carbon\CarbonInterface;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use Kyzegs\IndexNow\Exceptions\IndexNowException;
 use Kyzegs\IndexNow\IndexNow;
@@ -18,6 +21,7 @@ class SubmitCommand extends Command
     protected $signature = 'index-now:submit
         {urls?* : URLs or paths to submit}
         {--sitemap=* : Submit every URL in this sitemap URL or file (sitemap indexes are followed)}
+        {--since= : Only submit sitemap URLs whose lastmod is at or after this time (e.g. "24 hours ago")}
         {--file= : Submit the URLs in this file, one per line}
         {--sync : Send now instead of queueing}
         {--dry-run : List the URLs without submitting them}';
@@ -73,13 +77,34 @@ class SubmitCommand extends Command
             array_push($urls, ...$this->readFile($files, $file));
         }
 
+        $since = $this->since();
+
         foreach ((array) $this->option('sitemap') as $sitemap) {
             if (is_string($sitemap)) {
-                array_push($urls, ...$sitemaps->urls($sitemap));
+                array_push($urls, ...$sitemaps->urls($sitemap, $since));
             }
         }
 
         return $urls;
+    }
+
+    private function since(): ?CarbonInterface
+    {
+        $since = $this->option('since');
+
+        if (!is_string($since) || $since === '') {
+            return null;
+        }
+
+        if ((array) $this->option('sitemap') === []) {
+            throw new InvalidArgumentException('--since needs --sitemap.');
+        }
+
+        try {
+            return Carbon::parse($since);
+        } catch (InvalidFormatException) {
+            throw new InvalidArgumentException("--since [{$since}] is not a date or time.");
+        }
     }
 
     /**

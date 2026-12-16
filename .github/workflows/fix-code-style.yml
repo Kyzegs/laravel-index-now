@@ -2,6 +2,9 @@ name: Check & Fix Styling
 
 on: [workflow_dispatch, push, pull_request]
 
+permissions:
+  contents: write
+
 jobs:
   run:
     runs-on: ubuntu-latest

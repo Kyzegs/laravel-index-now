@@ -20,6 +20,9 @@ use SimpleXMLElement;
  */
 class SitemapReader
 {
+    // The sitemap protocol's uncompressed size limit; bounds gzip bombs.
+    protected const MAX_INFLATED_BYTES = 52_428_800;
+
     public function __construct(protected Http $http, protected Filesystem $files) {}
 
     /**
@@ -112,7 +115,14 @@ class SitemapReader
     protected function parse(string $sitemap, string $body): SimpleXMLElement
     {
         if (str_starts_with($body, "\x1f\x8b")) {
-            $body = (string) gzdecode($body);
+            $inflated = @gzdecode($body, self::MAX_INFLATED_BYTES);
+
+            // gzdecode only enforces its limit per buffer round, so it can overshoot slightly.
+            if ($inflated === false || strlen($inflated) > self::MAX_INFLATED_BYTES) {
+                throw new InvalidArgumentException("[{$sitemap}] could not be inflated: the gzip data is corrupt or over 50 MB uncompressed.");
+            }
+
+            $body = $inflated;
         }
 
         $previous = libxml_use_internal_errors(true);

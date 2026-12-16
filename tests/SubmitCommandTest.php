@@ -110,6 +110,25 @@ it('rejects something that is not a sitemap', function () {
         ->assertFailed();
 });
 
+it('reports a gzipped sitemap that cannot be inflated', function () {
+    Http::fake(['*' => Http::response("\x1f\x8b" . 'not gzip at all')]);
+
+    $this->artisan('index-now:submit', ['--sitemap' => ['https://example.com/sitemap.xml.gz']])
+        ->expectsOutputToContain('[https://example.com/sitemap.xml.gz] could not be inflated')
+        ->assertFailed();
+});
+
+it('refuses a gzipped sitemap over the uncompressed size limit', function () {
+    $raw = str_repeat(' ', 52_428_800 + 1);
+    $gzipped = (string) gzencode($raw);
+    unset($raw);
+    Http::fake(['*' => Http::response($gzipped)]);
+
+    $this->artisan('index-now:submit', ['--sitemap' => ['https://example.com/sitemap.xml.gz']])
+        ->expectsOutputToContain('[https://example.com/sitemap.xml.gz] could not be inflated')
+        ->assertFailed();
+});
+
 it('reports a sitemap that cannot be read', function () {
     Http::fake(['*' => Http::response('', 404)]);
 

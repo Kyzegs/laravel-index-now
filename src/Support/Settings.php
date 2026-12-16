@@ -50,9 +50,9 @@ class Settings
 
     public function host(): string
     {
-        $host = $this->string('index-now.host') ?? UrlList::host($this->string('app.url') ?? '');
+        $host = self::bareHost($this->string('index-now.host') ?? UrlList::host($this->string('app.url') ?? ''));
 
-        return $host !== '' ? strtolower($host) : throw InvalidConfiguration::noHost();
+        return $host !== '' ? $host : throw InvalidConfiguration::noHost();
     }
 
     /**
@@ -60,7 +60,15 @@ class Settings
      */
     public function hosts(): array
     {
-        return array_values(array_unique([$this->host(), ...array_map(strtolower(...), $this->strings('index-now.hosts'))]));
+        return array_values(array_unique([$this->host(), ...array_map(self::bareHost(...), $this->strings('index-now.hosts'))]));
+    }
+
+    /**
+     * Accepts "https://example.com" where a bare host is expected.
+     */
+    protected static function bareHost(string $host): string
+    {
+        return str_contains($host, '://') ? UrlList::host($host) : strtolower($host);
     }
 
     /**

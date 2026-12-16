@@ -317,3 +317,13 @@ it('exposes the hosts it submits for', function () {
     expect(IndexNow::host())->toBe('example.com')
         ->and(IndexNow::hosts())->toBe(['example.com', 'blog.example.com', 'shop.example.com']);
 });
+
+it('accepts urls for the host settings', function () {
+    config(['index-now.host' => 'https://Example.com/', 'index-now.hosts' => ['https://blog.example.com']]);
+    Http::fake();
+
+    IndexNow::submit(['https://example.com/a', 'https://blog.example.com/b']);
+
+    expect(IndexNow::hosts())->toBe(['example.com', 'blog.example.com']);
+    Http::assertSentCount(2);
+});

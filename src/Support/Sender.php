@@ -24,8 +24,6 @@ use Throwable;
  * Makes the requests and reports every outcome (events + log). The event
  * dispatcher and logger are resolved per use, so Event::fake() and
  * Log::spy() reach an instance created before them.
- *
- * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  */
 class Sender
 {

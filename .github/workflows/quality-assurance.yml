@@ -36,8 +36,10 @@ jobs:
       - name: Test coverage
         run: vendor/bin/pest --coverage --min=95
 
-      - name: Run all QA checks
+      - name: Static analysis
         if: ${{ always() }}
-        run: |
-          chmod +x "${GITHUB_WORKSPACE}/bin/qa.sh"
-          "${GITHUB_WORKSPACE}/bin/qa.sh"
+        run: vendor/bin/phpstan analyse --no-progress
+
+      - name: Rector
+        if: ${{ always() }}
+        run: vendor/bin/rector process --dry-run

@@ -23,8 +23,6 @@ use function Illuminate\Support\defer;
 /**
  * Bound as a scoped instance: the defer() buffer belongs to one request, job
  * or command and is dropped with it, which keeps Octane workers clean.
- *
- * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  */
 class IndexNow
 {

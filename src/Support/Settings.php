@@ -10,8 +10,6 @@ use Kyzegs\IndexNow\Exceptions\InvalidConfiguration;
 /**
  * Typed, forgiving reads of the index-now config, so a published config with
  * env() strings in it ("10", "true", "a,b") behaves like the shipped one.
- *
- * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  */
 class Settings
 {

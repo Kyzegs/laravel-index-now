@@ -57,7 +57,7 @@ class Sender
             $response = $this->request()->post($endpoint, [
                 'host' => $host,
                 'key' => $key,
-                'keyLocation' => "{$scheme}://{$host}/" . $this->settings->keyFilePath($key),
+                'keyLocation' => $this->settings->keyLocation($host, $scheme),
                 'urlList' => $urls,
             ]);
 

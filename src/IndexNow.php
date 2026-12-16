@@ -172,9 +172,7 @@ class IndexNow
 
     public function keyLocation(string $host, string $scheme = 'https'): ?string
     {
-        $path = $this->keyFilePath();
-
-        return $path === null ? null : "{$scheme}://{$host}/{$path}";
+        return $this->settings->keyLocation($host, $scheme);
     }
 
     public function host(): string

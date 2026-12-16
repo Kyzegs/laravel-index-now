@@ -6,6 +6,7 @@ namespace Kyzegs\IndexNow\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
+use Kyzegs\IndexNow\Exceptions\InvalidConfiguration;
 use Kyzegs\IndexNow\IndexNow;
 
 /**
@@ -29,7 +30,7 @@ class PublishKeyCommand extends Command
         }
 
         if (!IndexNow::isValidKey($key)) {
-            $this->components->error('INDEXNOW_KEY must be 8 to 128 characters of a-z, A-Z, 0-9 and dashes.');
+            $this->components->error(InvalidConfiguration::invalidKey()->getMessage());
 
             return self::FAILURE;
         }

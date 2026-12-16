@@ -41,6 +41,13 @@ class Settings
         return $key === null ? null : ltrim($this->string('index-now.key_location') ?? '', '/') . $key . '.txt';
     }
 
+    public function keyLocation(string $host, string $scheme = 'https'): ?string
+    {
+        $path = $this->keyFilePath();
+
+        return $path === null ? null : "{$scheme}://{$host}/{$path}";
+    }
+
     public function host(): string
     {
         $host = $this->string('index-now.host') ?? UrlList::host($this->string('app.url') ?? '');

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kyzegs\IndexNow;
 
-use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Foundation\CachesRoutes;
 use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Routing\Router;
@@ -13,6 +12,7 @@ use Kyzegs\IndexNow\Commands\GenerateKeyCommand;
 use Kyzegs\IndexNow\Commands\PublishKeyCommand;
 use Kyzegs\IndexNow\Commands\SubmitCommand;
 use Kyzegs\IndexNow\Http\KeyController;
+use Kyzegs\IndexNow\Support\Settings;
 
 class IndexNowServiceProvider extends ServiceProvider
 {
@@ -42,9 +42,9 @@ class IndexNowServiceProvider extends ServiceProvider
 
     protected function registerKeyRoute(): void
     {
-        $config = $this->app->make(Config::class);
+        $settings = $this->app->make(Settings::class);
 
-        if (!filter_var($config->get('index-now.key_route', true), FILTER_VALIDATE_BOOL)) {
+        if (!$settings->bool('index-now.key_route', true)) {
             return;
         }
 
@@ -52,15 +52,12 @@ class IndexNowServiceProvider extends ServiceProvider
             return;
         }
 
-        $key = $config->get('index-now.key');
-        $location = $config->get('index-now.key_location', '');
+        $key = $settings->key();
 
-        if (!is_string($key) || !IndexNow::isValidKey(trim($key))) {
+        if ($key === null || !Settings::isValidKey($key)) {
             return;
         }
 
-        $path = ltrim(is_string($location) ? $location : '', '/') . trim($key) . '.txt';
-
-        $this->app->make(Router::class)->get($path, KeyController::class)->name('index-now.key');
+        $this->app->make(Router::class)->get((string) $settings->keyFilePath($key), KeyController::class)->name('index-now.key');
     }
 }

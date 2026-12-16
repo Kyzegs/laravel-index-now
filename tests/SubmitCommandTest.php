@@ -109,6 +109,22 @@ it('rejects something that is not a sitemap', function () {
         ->assertFailed();
 });
 
+it('reports a sitemap that cannot be read', function () {
+    Http::fake(['*' => Http::response('', 404)]);
+
+    $this->artisan('index-now:submit', ['--sitemap' => ['https://example.com/sitemap.xml']])
+        ->expectsOutputToContain('Sitemap [https://example.com/sitemap.xml] could not be read: HTTP 404.')
+        ->assertFailed();
+});
+
+it('reports a sitemap that cannot be reached', function () {
+    Http::fake(['*' => Http::failedConnection()]);
+
+    $this->artisan('index-now:submit', ['--sitemap' => ['https://example.com/sitemap.xml']])
+        ->expectsOutputToContain('Sitemap [https://example.com/sitemap.xml] could not be reached')
+        ->assertFailed();
+});
+
 it('lists the urls on a dry run', function () {
     Queue::fake();
     Http::fake();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kyzegs\IndexNow\Support;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as Http;
 use InvalidArgumentException;
 use SimpleXMLElement;
@@ -39,7 +40,7 @@ class SitemapReader
         }
 
         $visited[$sitemap] = true;
-        $xml = $this->parse($sitemap, $this->http->get($sitemap)->throw()->body());
+        $xml = $this->parse($sitemap, $this->fetch($sitemap));
 
         if ($xml->getName() === 'sitemapindex') {
             foreach ($xml->children() as $child) {
@@ -56,6 +57,21 @@ class SitemapReader
                 $urls[$loc] = true;
             }
         }
+    }
+
+    protected function fetch(string $sitemap): string
+    {
+        try {
+            $response = $this->http->get($sitemap);
+        } catch (ConnectionException $exception) {
+            throw new InvalidArgumentException("Sitemap [{$sitemap}] could not be reached: {$exception->getMessage()}", previous: $exception);
+        }
+
+        if ($response->failed()) {
+            throw new InvalidArgumentException("Sitemap [{$sitemap}] could not be read: HTTP {$response->status()}.");
+        }
+
+        return $response->body();
     }
 
     protected function parse(string $sitemap, string $body): SimpleXMLElement

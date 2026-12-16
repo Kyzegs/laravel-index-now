@@ -6,8 +6,8 @@ namespace Kyzegs\IndexNow\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\Factory as Http;
 use Kyzegs\IndexNow\Exceptions\InvalidConfiguration;
+use Kyzegs\IndexNow\Support\Sender;
 use Kyzegs\IndexNow\Support\Settings;
 use Kyzegs\IndexNow\Support\UrlList;
 
@@ -21,7 +21,7 @@ class VerifyCommand extends Command
 
     protected $description = 'Check that every host serves the IndexNow key file';
 
-    public function handle(Settings $settings, Http $http): int
+    public function handle(Settings $settings, Sender $sender): int
     {
         $key = $settings->key();
 
@@ -50,7 +50,7 @@ class VerifyCommand extends Command
 
         foreach ($hosts as $host) {
             $url = (string) $settings->keyLocation($host, $scheme);
-            $problem = $this->check($http, $settings, $url, $key);
+            $problem = $this->check($sender, $url, $key);
             $passed = $passed && $problem === null;
 
             $this->components->twoColumnDetail($url, $problem === null ? '<fg=green;options=bold>OK</>' : "<fg=red;options=bold>{$problem}</>");
@@ -59,12 +59,10 @@ class VerifyCommand extends Command
         return $passed ? self::SUCCESS : self::FAILURE;
     }
 
-    protected function check(Http $http, Settings $settings, string $url, string $key): ?string
+    protected function check(Sender $sender, string $url, string $key): ?string
     {
         try {
-            $response = $http->timeout($settings->int('index-now.http.timeout', 10))
-                ->connectTimeout($settings->int('index-now.http.connect_timeout', 5))
-                ->get($url);
+            $response = $sender->client()->get($url);
         } catch (ConnectionException) {
             return 'UNREACHABLE';
         }

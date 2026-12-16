@@ -52,7 +52,14 @@ class SitemapReader
 
         if ($xml->getName() === 'sitemapindex') {
             foreach ($xml->children() as $child) {
-                $this->read(trim((string) $child->loc), $since, $depth - 1, $urls, $visited);
+                $loc = trim((string) $child->loc);
+
+                // A remote index must not make us read local files.
+                if (self::isUrl($sitemap) && !self::isUrl($loc)) {
+                    throw new InvalidArgumentException("Sitemap index [{$sitemap}] lists [{$loc}], which is not an http(s) URL.");
+                }
+
+                $this->read($loc, $since, $depth - 1, $urls, $visited);
             }
 
             return;
@@ -76,9 +83,14 @@ class SitemapReader
         }
     }
 
+    protected static function isUrl(string $sitemap): bool
+    {
+        return in_array(UrlList::scheme($sitemap), ['http', 'https'], true);
+    }
+
     protected function fetch(string $sitemap): string
     {
-        if (!in_array(UrlList::scheme($sitemap), ['http', 'https'], true)) {
+        if (!self::isUrl($sitemap)) {
             return $this->files->exists($sitemap)
                 ? $this->files->get($sitemap)
                 : throw new InvalidArgumentException("Sitemap file [{$sitemap}] does not exist.");

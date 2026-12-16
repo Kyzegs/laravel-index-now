@@ -259,3 +259,17 @@ it('fails on an unparseable --since', function () {
 
     Http::assertNothingSent();
 });
+
+it('does not read local files listed by a remote sitemap index', function () {
+    $path = sys_get_temp_dir() . '/index-now-secret.xml';
+    File::put($path, sitemap('urlset', ['https://example.com/secret']));
+    Http::fake(['*' => Http::response(sitemap('sitemapindex', [$path]))]);
+    Queue::fake();
+
+    $this->artisan('index-now:submit', ['--sitemap' => ['https://example.com/sitemap.xml']])
+        ->expectsOutputToContain("Sitemap index [https://example.com/sitemap.xml] lists [{$path}], which is not an http(s) URL.")
+        ->assertFailed();
+
+    Queue::assertNothingPushed();
+    File::delete($path);
+});

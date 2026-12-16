@@ -17,7 +17,7 @@ class SubmitCommand extends Command
 {
     protected $signature = 'index-now:submit
         {urls?* : URLs or paths to submit}
-        {--sitemap=* : Submit every URL in this sitemap (sitemap indexes are followed)}
+        {--sitemap=* : Submit every URL in this sitemap URL or file (sitemap indexes are followed)}
         {--file= : Submit the URLs in this file, one per line}
         {--sync : Send now instead of queueing}
         {--dry-run : List the URLs without submitting them}';

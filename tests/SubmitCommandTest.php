@@ -160,3 +160,43 @@ it('warns when nothing will be sent', function () {
         ->expectsOutputToContain('Queued 0 URL(s) in 0 job(s).')
         ->assertSuccessful();
 });
+
+it('reads a local sitemap file, gzipped too', function () {
+    $dir = sys_get_temp_dir() . '/index-now-sitemaps';
+    File::ensureDirectoryExists($dir);
+    File::put("{$dir}/sitemap.xml", sitemap('sitemapindex', ["{$dir}/pages.xml.gz", 'https://example.com/posts.xml']));
+    File::put("{$dir}/pages.xml.gz", (string) gzencode(sitemap('urlset', ['https://example.com/a'])));
+    Http::fake(['example.com/posts.xml' => Http::response(sitemap('urlset', ['https://example.com/b']))]);
+    Queue::fake();
+
+    $this->artisan('index-now:submit', ['--sitemap' => ["{$dir}/sitemap.xml"]])->assertSuccessful();
+
+    Queue::assertPushed(SubmitUrls::class, fn(SubmitUrls $job): bool => $job->urls === ['https://example.com/a', 'https://example.com/b']);
+    Http::assertSentCount(1);
+
+    File::deleteDirectory($dir);
+});
+
+it('reads a sitemap path relative to the working directory', function () {
+    $dir = sys_get_temp_dir() . '/index-now-relative';
+    File::ensureDirectoryExists("{$dir}/public");
+    File::put("{$dir}/public/sitemap.xml", sitemap('urlset', ['https://example.com/a']));
+    $cwd = (string) getcwd();
+    chdir($dir);
+    Queue::fake();
+
+    try {
+        $this->artisan('index-now:submit', ['--sitemap' => ['public/sitemap.xml']])->assertSuccessful();
+    } finally {
+        chdir($cwd);
+        File::deleteDirectory($dir);
+    }
+
+    Queue::assertPushed(SubmitUrls::class, fn(SubmitUrls $job): bool => $job->urls === ['https://example.com/a']);
+});
+
+it('fails on a missing sitemap file', function () {
+    $this->artisan('index-now:submit', ['--sitemap' => ['public/nope.xml']])
+        ->expectsOutputToContain('Sitemap file [public/nope.xml] does not exist.')
+        ->assertFailed();
+});

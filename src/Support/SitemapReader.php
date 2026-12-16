@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 namespace Kyzegs\IndexNow\Support;
 
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as Http;
 use InvalidArgumentException;
 use SimpleXMLElement;
 
 /**
- * Reads the <loc> entries of a sitemap, following sitemap indexes. Gzipped
- * sitemaps are inflated; each sitemap is fetched once, so a loop ends.
+ * Reads the <loc> entries of a sitemap (a URL or a local file), following
+ * sitemap indexes. Gzipped sitemaps are inflated; each sitemap is fetched
+ * once, so a loop ends.
  */
 class SitemapReader
 {
-    public function __construct(protected Http $http) {}
+    public function __construct(protected Http $http, protected Filesystem $files) {}
 
     /**
      * @return list<string>
@@ -61,6 +63,12 @@ class SitemapReader
 
     protected function fetch(string $sitemap): string
     {
+        if (!in_array(UrlList::scheme($sitemap), ['http', 'https'], true)) {
+            return $this->files->exists($sitemap)
+                ? $this->files->get($sitemap)
+                : throw new InvalidArgumentException("Sitemap file [{$sitemap}] does not exist.");
+        }
+
         try {
             $response = $this->http->get($sitemap);
         } catch (ConnectionException $exception) {

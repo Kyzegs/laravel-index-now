@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -118,7 +119,7 @@ it('reports a sitemap that cannot be read', function () {
 });
 
 it('reports a sitemap that cannot be reached', function () {
-    Http::fake(['*' => Http::failedConnection()]);
+    Http::fake(fn() => throw new ConnectionException('Connection refused'));
 
     $this->artisan('index-now:submit', ['--sitemap' => ['https://example.com/sitemap.xml']])
         ->expectsOutputToContain('Sitemap [https://example.com/sitemap.xml] could not be reached')

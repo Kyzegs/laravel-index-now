@@ -2,16 +2,17 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Kyzegs\IndexNow\Tests\TestCase;
 
 it('passes when the key file is served', function () {
     Http::fake(['example.com/' . TestCase::KEY . '.txt' => Http::response(TestCase::KEY . "\n")]);
 
-    $this->artisan('index-now:verify')
-        ->expectsOutputToContain('https://example.com/' . TestCase::KEY . '.txt')
-        ->expectsOutputToContain('OK')
-        ->assertSuccessful();
+    // URL and status share one line, which expectsOutputToContain() can only match once before Laravel 13.
+    expect(Artisan::call('index-now:verify'))->toBe(0)
+        ->and(Artisan::output())->toMatch('~https://example\.com/' . TestCase::KEY . '\.txt\W.*OK~');
 });
 
 it('uses the scheme of app.url', function () {
@@ -40,7 +41,7 @@ it('reports a key file with the wrong content', function () {
 });
 
 it('reports an unreachable host', function () {
-    Http::fake(['*' => Http::failedConnection()]);
+    Http::fake(fn() => throw new ConnectionException('Connection refused'));
 
     $this->artisan('index-now:verify')
         ->expectsOutputToContain('UNREACHABLE')
@@ -54,11 +55,10 @@ it('checks every host', function () {
         'shop.example.com/*' => Http::response('', 404),
     ]);
 
-    $this->artisan('index-now:verify')
-        ->expectsOutputToContain('https://example.com/' . TestCase::KEY . '.txt')
-        ->expectsOutputToContain('https://shop.example.com/' . TestCase::KEY . '.txt')
-        ->expectsOutputToContain('HTTP 404')
-        ->assertFailed();
+    expect(Artisan::call('index-now:verify'))->toBe(1)
+        ->and(Artisan::output())
+        ->toMatch('~https://example\.com/' . TestCase::KEY . '\.txt\W.*OK~')
+        ->toMatch('~https://shop\.example\.com/' . TestCase::KEY . '\.txt\W.*HTTP 404~');
 
     Http::assertSentCount(2);
 });

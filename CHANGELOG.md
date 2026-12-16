@@ -2,7 +2,7 @@
 
 All notable changes to `laravel-index-now` will be documented in this file.
 
-## v1.0.0 - Unreleased
+## v1.0.0 - 2026-12-16
 
 First release as `kyzegs/laravel-index-now`, a rewrite of `laravel-freelancer-nl/laravel-index-now` v2.1.0. See the upgrade notes in the README.
 

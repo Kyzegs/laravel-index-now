@@ -2,6 +2,17 @@
 
 All notable changes to `laravel-index-now` will be documented in this file.
 
+## v1.0.1 - 2026-12-16
+
+### Fixed
+
+- `index-now:verify` now uses the configured HTTP client, so the user agent, retries and the `IndexNow::configureHttpUsing()` hook (e.g. a proxy) apply to it.
+- Gzipped sitemaps are capped at 50 MB uncompressed, the sitemap protocol's limit. Corrupt or oversized gzip data fails with a clear error instead of exhausting memory or crashing on a PHP warning.
+
+### Changed
+
+- `ext-zlib` is now a declared requirement (used to read gzipped sitemaps).
+
 ## v1.0.0 - 2026-12-16
 
 First release as `kyzegs/laravel-index-now`, a rewrite of `laravel-freelancer-nl/laravel-index-now` v2.1.0. See the upgrade notes in the README.
